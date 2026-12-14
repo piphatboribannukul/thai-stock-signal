@@ -88,7 +88,7 @@ function runStudy(pool) {
   for (const k of keys.concat("base")) out.sig[k] = { is: acc[k].is.map(st), oos: acc[k].oos.map(st) };
   const f = (x) => (x.n ? `${String(x.n).padStart(6)} ${(x.win * 100).toFixed(0).padStart(3)}% ${(x.mean * 100).toFixed(2).padStart(6)} ${(x.med * 100).toFixed(2).padStart(6)}` : "     0   -      -      -");
   console.log(`\nวิจัยสัญญาณ รวม ${pool.length} หุ้น แบ่งช่วงที่ ${split}  (n ชนะ% เฉลี่ย% กลาง%  หลังหักต้นทุนไปกลับ ${(RT * 100).toFixed(2)}%)`);
-  HZ.forEach((h, hi) => { console.log(`\n== ถือ ${h} วัน ==        ช่วงแรก                      ช่วงหลัง`);
+  HZ.forEach((h, hi) => { if (h === 5) return; console.log(`\n== ถือ ${h} วัน ==        ช่วงแรก                      ช่วงหลัง`);
     for (const k of ["base", ...keys]) console.log(k.padEnd(9), f(out.sig[k].is[hi]), "  |", f(out.sig[k].oos[hi])); });
   return out;
 }

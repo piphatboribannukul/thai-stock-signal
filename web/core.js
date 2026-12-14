@@ -111,6 +111,16 @@ function signals(a){var X=a.X,n=X.n,i,j,B={},S={};
   B.obvhi=arr(function(k){return obvHi[k]!=null&&X.obv[k]>obvHi[k]&&X.c[k]>X.ema50[k];});
   B.squeeze=arr(function(k){var m5=Infinity,m120=Infinity;for(j=k-120;j<k;j++){if(bw[j]==null)return false;if(bw[j]<m120)m120=bw[j];if(j>=k-5&&bw[j]<m5)m5=bw[j];}return m5<=1.15*m120&&X.c[k]>X.bbU[k];});
   B.pull=arr(function(k){if(!(X.c[k]>X.ema200[k]&&X.ema50[k]>X.ema200[k]&&X.rsi[k]>=50))return false;for(j=k-10;j<k;j++)if(X.rsi[j]<40)return true;return false;});
+  var lo250=prevExt(X.l,250,false),hi120=prevExt(X.h,120,true),hi20=prevExt(X.h,20,true),a10=atr(X.h,X.l,X.c,10),a60=atr(X.h,X.l,X.c,60);
+  B.hi52=arr(function(k){return hi250[k]!=null&&X.c[k]>hi250[k];});
+  B.hi52v25=arr(function(k){return hi250[k]!=null&&X.c[k]>hi250[k]&&volMa[k]>0&&X.v[k]>2.5*volMa[k];});
+  B.hi120v=arr(function(k){return hi120[k]!=null&&X.c[k]>hi120[k]&&volMa[k]>0&&X.v[k]>1.5*volMa[k];});
+  B.gapvol=arr(function(k){var r=X.h[k]-X.l[k];return X.c[k]/X.c[k-1]-1>=0.04&&volMa[k-1]>0&&X.v[k]>3*volMa[k-1]&&r>0&&(X.c[k]-X.l[k])/r>=0.75&&X.c[k]>X.ema50[k];});
+  B.rsi14os=arr(function(k){return X.rsi[k]<30;});
+  B.bblow=arr(function(k){return X.c[k]<X.bbL[k]&&X.c[k]>X.ema200[k];});
+  B.dd3=arr(function(k){return X.c[k]<X.c[k-1]&&X.c[k-1]<X.c[k-2]&&X.c[k-2]<X.c[k-3]&&X.c[k]>X.ema200[k];});
+  B.thr80=arr(function(k){return a.thrust.scores[k]>=80;});
+  B.vcp=arr(function(k){return a10[k-1]!=null&&a60[k-1]>0&&a10[k-1]/a60[k-1]<0.75&&hi20[k]!=null&&X.c[k]>hi20[k]&&volMa[k-1]>0&&X.v[k]>1.5*volMa[k-1];});
   Object.keys(B).forEach(function(k){S[k]=fresh(B[k],n);});
   /* สัญญาณฝั่งขาย */
   var Q={};
@@ -119,8 +129,14 @@ function signals(a){var X=a.X,n=X.n,i,j,B={},S={};
   Q.x_ema50=arr(function(k){return X.c[k]<X.ema50[k];});
   Q.x_macd=arr(function(k){return X.macd[k]<X.sig[k];});
   Q.x_don20=arr(function(k){return lo20[k]!=null&&X.c[k]<lo20[k];});
+  Q.x_lo52=arr(function(k){return lo250[k]!=null&&X.c[k]<lo250[k];});
+  Q.x_ema200=arr(function(k){return X.c[k]<X.ema200[k];});
+  Q.x_death=arr(function(k){return X.ema50[k]<X.ema200[k];});
+  Q.x_dump=arr(function(k){return X.c[k]/X.c[k-1]-1<=-0.04&&volMa[k-1]>0&&X.v[k]>3*volMa[k-1];});
+  Q.x_thr45=arr(function(k){return a.thrust.scores[k]!=null&&a.thrust.scores[k]<45&&a.thrust.scores[k-1]>=45;});
+  Q.x_adx=arr(function(k){return X.mdi[k]>X.pdi[k]&&X.adx[k]>25;});
   Q.x_rsi70=arr(function(k){return X.rsi[k]<70&&X.rsi[k-1]>=70;});
-  Object.keys(Q).forEach(function(k){S[k]=(k==="x_stop"||k==="x_score"||k==="x_rsi70")?Q[k]:fresh(Q[k],n);});
+  Object.keys(Q).forEach(function(k){S[k]=(k==="x_stop"||k==="x_score"||k==="x_rsi70"||k==="x_thr45"||k==="x_dump")?Q[k]:fresh(Q[k],n);});
   return {ev:S,now:B};}
 
 /* ---------- อ่าน CSV ---------- */
