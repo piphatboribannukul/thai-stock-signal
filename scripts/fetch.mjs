@@ -62,13 +62,44 @@ function toRows(json) {
   return { rows: [...map.values()].sort((a, b) => a[0] - b[0]), name: res.meta?.longName || res.meta?.shortName || "", time: res.meta?.regularMarketTime || 0 };
 }
 
+// วิจัยรวมทุกหุ้น: หลังเกิดสัญญาณแต่ละแบบ ราคาไปทางไหนใน 5/10/20/60 วัน เทียบกับวันทั่วไป แยกช่วงแรก 60% กับช่วงหลัง 40%
+const HZ = [5, 10, 20, 60], RT = 0.0034;
+function runStudy(pool) {
+  if (!pool.length) return null;
+  // โมเมนตัมเทียบทั้งกลุ่ม: ผลตอบแทน 6 เดือนไม่นับเดือนล่าสุด ติด 20% บนของกลุ่ม และราคาเหนือ EMA200
+  const byDate = new Map();
+  for (const p of pool) { const X = p.a.X; p.mom = new Array(X.n).fill(null);
+    for (let i = 147; i < X.n; i++) { p.mom[i] = X.c[i - 21] / X.c[i - 147] - 1; if (!byDate.has(X.d[i])) byDate.set(X.d[i], []); byDate.get(X.d[i]).push(p.mom[i]); } }
+  for (const v of byDate.values()) v.sort((x, y) => x - y);
+  for (const p of pool) { const X = p.a.X, cond = new Array(X.n).fill(false);
+    for (let i = Core.SIG_START - 1; i < X.n; i++) { const v = byDate.get(X.d[i]); if (!v || v.length < 20) continue; cond[i] = p.mom[i] >= v[Math.floor(v.length * 0.8)] && X.c[i] > X.ema200[i]; }
+    p.sig.now.mom = cond; p.sig.ev.mom = cond.map((c, i) => i >= Core.SIG_START && c && !cond[i - 1]); }
+  const dates = [...byDate.keys()].sort((x, y) => x - y), split = dates[Math.floor(dates.length * 0.6)];
+  const keys = Object.keys(pool[0].sig.ev), acc = {};
+  const slot = () => ({ is: HZ.map(() => []), oos: HZ.map(() => []) });
+  keys.concat("base").forEach((k) => (acc[k] = slot()));
+  for (const p of pool) { const X = p.a.X;
+    for (let i = Core.SIG_START; i < X.n - 1; i++) {
+      const part = X.d[i] < split ? "is" : "oos";
+      HZ.forEach((h, hi) => { if (i + h >= X.n) return; const r = X.c[i + h] / X.o[i + 1] - 1 - RT; acc.base[part][hi].push(r); for (const k of keys) if (p.sig.ev[k][i]) acc[k][part][hi].push(r); });
+    } }
+  const st = (a) => { if (!a.length) return { n: 0 }; const s = [...a].sort((x, y) => x - y); return { n: a.length, win: +(a.filter((x) => x > 0).length / a.length).toFixed(3), mean: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(4), med: +s[Math.floor(s.length / 2)].toFixed(4) }; };
+  const out = { split, hz: HZ, sig: {} };
+  for (const k of keys.concat("base")) out.sig[k] = { is: acc[k].is.map(st), oos: acc[k].oos.map(st) };
+  const f = (x) => (x.n ? `${String(x.n).padStart(6)} ${(x.win * 100).toFixed(0).padStart(3)}% ${(x.mean * 100).toFixed(2).padStart(6)} ${(x.med * 100).toFixed(2).padStart(6)}` : "     0   -      -      -");
+  console.log(`\nวิจัยสัญญาณ รวม ${pool.length} หุ้น แบ่งช่วงที่ ${split}  (n ชนะ% เฉลี่ย% กลาง%  หลังหักต้นทุนไปกลับ ${(RT * 100).toFixed(2)}%)`);
+  HZ.forEach((h, hi) => { console.log(`\n== ถือ ${h} วัน ==        ช่วงแรก                      ช่วงหลัง`);
+    for (const k of ["base", ...keys]) console.log(k.padEnd(9), f(out.sig[k].is[hi]), "  |", f(out.sig[k].oos[hi])); });
+  return out;
+}
+
 async function main() {
   const list = await readWatchlist();
   await fs.rm(OUT, { recursive: true, force: true });
   await fs.mkdir(path.join(OUT, "data/h"), { recursive: true });
   await fs.cp(path.join(ROOT, "web"), OUT, { recursive: true });
 
-  const stocks = [], failed = [];
+  const stocks = [], failed = [], pool = [];
   let maxTime = 0, next = 0;
   async function worker() {
     while (next < list.length) {
@@ -78,6 +109,7 @@ async function main() {
         if (!got || got.rows.length < 30) { failed.push(sym + " (ไม่พบข้อมูล)"); continue; }
         const rows = got.rows, n = rows.length, last = rows[n - 1], prev = rows[n - 2];
         const a = Core.analyze(rows, COST);
+        if (!a.error && n > Core.SIG_START + 80) pool.push({ sym, a, sig: Core.signals(a) });
         maxTime = Math.max(maxTime, got.time);
         await fs.writeFile(path.join(OUT, "data/h", sym + ".json"), JSON.stringify({ s: sym, name: got.name, rows }));
         stocks.push({ k, s: sym, name: got.name, last: last[4], prev: prev[4], date: last[0], n,
@@ -90,9 +122,10 @@ async function main() {
   await Promise.all([worker(), worker(), worker()]);
   stocks.sort((a, b) => a.k - b.k).forEach((s) => delete s.k);
 
+  const study = runStudy(pool);
   await fs.writeFile(path.join(OUT, "data/index.json"), JSON.stringify({
     built: new Date().toISOString(), asOf: maxTime ? new Date(maxTime * 1000).toISOString() : null,
-    source: process.env.MOCK ? "mock" : "Yahoo Finance", delayMin: 15, repo: process.env.GITHUB_REPOSITORY || "", stocks, failed }));
+    source: process.env.MOCK ? "mock" : "Yahoo Finance", delayMin: 15, study, repo: process.env.GITHUB_REPOSITORY || "", stocks, failed }));
   const by = {}; stocks.forEach((s) => (by[s.state || "na"] = (by[s.state || "na"] || 0) + 1));
   console.log(`สำเร็จ ${stocks.length}/${list.length} ตัว`, JSON.stringify(by));
   if (stocks.length) console.log("ตัวอย่าง:", stocks.slice(0, 4).map((s) => `${s.s} ${s.last} (${s.date}) ${s.state} ${s.score}/5 n=${s.n}`).join(" | "));

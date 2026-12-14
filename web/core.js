@@ -92,8 +92,36 @@ function analyze(rows,cost){
   if(cw.want[L]){var rs=L;while(rs>S&&cw.want[rs-1])rs--;since=rs;state=(L-rs<=2)?"buy":"hold";}
   else{var lt=L;while(lt>=S&&!cw.want[lt])lt--;if(lt>=S&&L-lt<=3){state="sell";since=lt+1;reason=cw.why[lt+1];}else state="wait";}
   var obvUp=X.obv[L]>X.obvMa[L],cm=X.cmf[L],hasVol=X.v[L]>0||X.v[L-1]>0;
-  return {vol:{obvUp:obvUp,cmf:cm,has:hasVol,label:!hasVol?"none":(obvUp&&cm>0.05)?"in":(!obvUp&&cm<-0.05)?"out":"mixed"},X:X,start:S,mid:S+Math.floor((n-S)/2),thrust:{score:th.score[n-1],parts:th.parts[n-1],state:stateOf(tw.want,S,n-1),stop:tw.stop[n-1],r:thr},comp:comp,cw:cw,bh:bh,table:rows2,state:state,since:since,reason:reason,
+  return {vol:{obvUp:obvUp,cmf:cm,has:hasVol,label:!hasVol?"none":(obvUp&&cm>0.05)?"in":(!obvUp&&cm<-0.05)?"out":"mixed"},X:X,start:S,mid:S+Math.floor((n-S)/2),thrust:{want:tw.want,scores:th.score,score:th.score[n-1],parts:th.parts[n-1],state:stateOf(tw.want,S,n-1),stop:tw.stop[n-1],r:thr},comp:comp,cw:cw,bh:bh,table:rows2,state:state,since:since,reason:reason,
     last:{i:L,date:X.d[L],close:X.c[L],prev:X.c[L-1],score:cw.score[L],conds:cw.conds[L],stop:cw.stop[L],initStop:X.h[L]-3*X.atr[L],atr:X.atr[L]}};}
+
+/* ---------- สัญญาณย่อยสำหรับวิจัยและคัดหุ้น: true เฉพาะวันที่เงื่อนไขเพิ่งเกิด ใช้ข้อมูลถึงวันนั้นเท่านั้น ---------- */
+var SIG_START=260;
+function fresh(cond,n){var e=new Array(n).fill(false);for(var i=SIG_START;i<n;i++)e[i]=!!cond[i]&&!cond[i-1];return e;}
+function signals(a){var X=a.X,n=X.n,i,j,B={},S={};
+  var hi250=prevExt(X.h,250,true),volMa=sma(X.v,20),rsi2=rsi(X.c,2),obvHi=prevExt(X.obv,60,true),lo20=X.lo20,mid=sma(X.c,20);
+  var bw=fill(n);for(i=0;i<n;i++)if(mid[i])bw[i]=(X.bbU[i]-X.bbL[i])/mid[i];
+  function arr(f){var o=new Array(n).fill(false);for(var k=SIG_START-1;k<n;k++)o[k]=!!f(k);return o;}
+  B.comp=a.cw.want;B.thr=a.thrust.want;
+  B.don55=arr(function(k){return X.c[k]>X.hi55[k];});
+  B.hi52v=arr(function(k){return hi250[k]!=null&&X.c[k]>hi250[k]&&volMa[k]>0&&X.v[k]>1.5*volMa[k];});
+  B.golden=arr(function(k){return X.ema50[k]>X.ema200[k];});
+  B.macdup=arr(function(k){return X.macd[k]>X.sig[k]&&X.c[k]>X.ema200[k];});
+  B.rsi2=arr(function(k){return X.c[k]>X.ema200[k]&&rsi2[k]!=null&&rsi2[k]<10;});
+  B.obvhi=arr(function(k){return obvHi[k]!=null&&X.obv[k]>obvHi[k]&&X.c[k]>X.ema50[k];});
+  B.squeeze=arr(function(k){var m5=Infinity,m120=Infinity;for(j=k-120;j<k;j++){if(bw[j]==null)return false;if(bw[j]<m120)m120=bw[j];if(j>=k-5&&bw[j]<m5)m5=bw[j];}return m5<=1.15*m120&&X.c[k]>X.bbU[k];});
+  B.pull=arr(function(k){if(!(X.c[k]>X.ema200[k]&&X.ema50[k]>X.ema200[k]&&X.rsi[k]>=50))return false;for(j=k-10;j<k;j++)if(X.rsi[j]<40)return true;return false;});
+  Object.keys(B).forEach(function(k){S[k]=fresh(B[k],n);});
+  /* สัญญาณฝั่งขาย */
+  var Q={};
+  Q.x_stop=arr(function(k){return a.cw.why[k]==="stop";});
+  Q.x_score=arr(function(k){return a.cw.why[k]==="score";});
+  Q.x_ema50=arr(function(k){return X.c[k]<X.ema50[k];});
+  Q.x_macd=arr(function(k){return X.macd[k]<X.sig[k];});
+  Q.x_don20=arr(function(k){return lo20[k]!=null&&X.c[k]<lo20[k];});
+  Q.x_rsi70=arr(function(k){return X.rsi[k]<70&&X.rsi[k-1]>=70;});
+  Object.keys(Q).forEach(function(k){S[k]=(k==="x_stop"||k==="x_score"||k==="x_rsi70")?Q[k]:fresh(Q[k],n);});
+  return {ev:S,now:B};}
 
 /* ---------- อ่าน CSV ---------- */
 var MON={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,"มค":1,"กพ":2,"มีค":3,"เมย":4,"พค":5,"มิย":6,"กค":7,"สค":8,"กย":9,"ตค":10,"พย":11,"ธค":12,"มกราคม":1,"กุมภาพันธ์":2,"มีนาคม":3,"เมษายน":4,"พฤษภาคม":5,"มิถุนายน":6,"กรกฎาคม":7,"สิงหาคม":8,"กันยายน":9,"ตุลาคม":10,"พฤศจิกายน":11,"ธันวาคม":12};
@@ -148,6 +176,6 @@ function samples(now){var e=new Date(now.getFullYear(),now.getMonth(),now.getDat
     {symbol:"ตัวอย่าง A",name:"ขาขึ้นเป็นรอบ",src:"sample",rows:sample(11,24,[[200,.0003,.013],[140,.0016,.014],[70,-.0012,.016],[160,.0018,.014],[60,-.0008,.015],[130,.0012,.013]],e)},
     {symbol:"ตัวอย่าง B",name:"แกว่งออกข้าง",src:"sample",rows:sample(29,58,[[200,0,.012],[70,.0014,.013],[70,-.0015,.013],[70,.0013,.013],[70,-.0012,.013],[70,.0014,.013],[70,-.0014,.013],[70,.0010,.013],[70,-.0010,.013]],e)},
     {symbol:"ตัวอย่าง C",name:"ขาลงแล้วฟื้น",src:"sample",rows:sample(47,132,[[200,.0002,.014],[260,-.0015,.017],[80,0,.015],[220,.0017,.015]],e)}];}
-return {analyze:analyze,parseCSV:parseCSV,parseDate:parseDate,samples:samples,indicators:indicators,MIN_BARS:MIN_BARS};
+return {signals:signals,SIG_START:SIG_START,analyze:analyze,parseCSV:parseCSV,parseDate:parseDate,samples:samples,indicators:indicators,MIN_BARS:MIN_BARS};
 })();
 if(typeof module!=="undefined")module.exports=Core;
