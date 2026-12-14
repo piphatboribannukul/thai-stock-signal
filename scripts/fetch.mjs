@@ -90,7 +90,43 @@ function runStudy(pool) {
   console.log(`\nวิจัยสัญญาณ รวม ${pool.length} หุ้น แบ่งช่วงที่ ${split}  (n ชนะ% เฉลี่ย% กลาง%  หลังหักต้นทุนไปกลับ ${(RT * 100).toFixed(2)}%)`);
   HZ.forEach((h, hi) => { if (h === 5) return; console.log(`\n== ถือ ${h} วัน ==        ช่วงแรก                      ช่วงหลัง`);
     for (const k of ["base", ...keys]) console.log(k.padEnd(9), f(out.sig[k].is[hi]), "  |", f(out.sig[k].oos[hi])); });
+  out.trades = runTrades(pool, split);
   return out;
+}
+
+// จำลองซื้อขายจริงทีละไม้ต่อหุ้น: เข้าด้วยสัญญาณที่ผ่านการทดสอบ แล้วลองกติกาออกหลายแบบ
+function runTrades(pool, split) {
+  const ENT = { strong: ["thr80", "hi52v"], thr80: ["thr80"], hi52v: ["hi52v"] };
+  const EXITS = {
+    t20: (c) => c.held >= 19, t40: (c) => c.held >= 39,
+    t20_ema50: (c) => c.held >= 19 || c.X.c[c.j] < c.X.ema50[c.j],
+    t40_ema50: (c) => c.held >= 39 || c.X.c[c.j] < c.X.ema50[c.j],
+    t20_cut8: (c) => c.held >= 19 || c.X.c[c.j] <= c.ep * 0.92,
+    t40_cut8: (c) => c.held >= 39 || c.X.c[c.j] <= c.ep * 0.92,
+    trail3: (c) => c.held >= 119 || c.X.c[c.j] < c.stop,
+    thr45_trail: (c) => c.held >= 119 || c.X.c[c.j] < c.stop || (c.p.a.thrust.scores[c.j] != null && c.p.a.thrust.scores[c.j] < 45),
+    ema50: (c) => c.held >= 119 || c.X.c[c.j] < c.X.ema50[c.j],
+  };
+  const res = {};
+  for (const [en, keys] of Object.entries(ENT)) for (const [xn, xf] of Object.entries(EXITS)) {
+    const R = { is: [], oos: [] }, hold = { is: 0, oos: 0 };
+    for (const p of pool) { const X = p.a.X; let i = Core.SIG_START;
+      while (i < X.n - 2) {
+        if (!keys.some((k) => p.sig.ev[k][i])) { i++; continue; }
+        const e = i + 1, c = { X, p, ep: X.o[e], j: e, held: 0, stop: -Infinity }; let hh = X.h[e], out = null;
+        for (let j = e; j < X.n; j++) { c.j = j; c.held = j - e; if (X.h[j] > hh) hh = X.h[j]; const ns = hh - 3 * X.atr[j]; if (ns > c.stop) c.stop = ns;
+          if (xf(c)) { const timed = c.held >= (xn.startsWith("t20") ? 19 : xn.startsWith("t40") ? 39 : 119); out = { j, px: timed || j + 1 >= X.n ? X.c[j] : X.o[j + 1] }; break; } }
+        if (!out) break;
+        const part = X.d[i] < split ? "is" : "oos"; R[part].push(out.px / c.ep - 1 - RT); hold[part] += out.j - e + 1; i = out.j + 1;
+      } }
+    const st = (a, h) => { if (!a.length) return { n: 0 }; const w = a.filter((x) => x > 0), l = a.filter((x) => x <= 0), m = (v) => (v.length ? v.reduce((x, y) => x + y, 0) / v.length : 0);
+      return { n: a.length, win: +(w.length / a.length).toFixed(3), mean: +m(a).toFixed(4), aw: +m(w).toFixed(4), al: +m(l).toFixed(4), days: Math.round(h / a.length) }; };
+    res[en + "|" + xn] = { is: st(R.is, hold.is), oos: st(R.oos, hold.oos) };
+  }
+  const f = (x) => (x.n ? `${String(x.n).padStart(4)} ${(x.win * 100).toFixed(0).padStart(3)}% ${(x.mean * 100).toFixed(2).padStart(6)} +${(x.aw * 100).toFixed(1).padStart(4)}/${(x.al * 100).toFixed(1).padStart(5)} ${String(x.days).padStart(3)}ว` : "   0");
+  console.log("\n== จำลองซื้อขาย (n ชนะ% เฉลี่ย% กำไรเฉลี่ย/ขาดทุนเฉลี่ย วันถือ) ==   ช่วงแรก                      | ช่วงหลัง");
+  for (const [k, v] of Object.entries(res)) console.log(k.padEnd(20), f(v.is), " |", f(v.oos));
+  return res;
 }
 
 async function main() {
