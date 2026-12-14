@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>สัญญาณหุ้นไทย</title>
+<meta name="description" content="จอกราฟและสัญญาณซื้อขายหุ้นไทย ราคาดีเลย์ราว 15 นาที พร้อมผลทดสอบย้อนหลัง">
+<meta name="color-scheme" content="dark">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app" id="app" data-state="wait">
+
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>สัญญาณหุ้นไทย</div>
+  <div class="search">
+    <input id="q" type="search" placeholder="พิมพ์ชื่อหุ้น เช่น PTT" autocomplete="off" spellcheck="false" aria-label="ค้นหาหุ้น" aria-controls="sug">
+    <div class="sug" id="sug" role="listbox" hidden></div>
+  </div>
+  <div class="tools">
+    <div class="seg" id="rangeSeg" role="group" aria-label="ช่วงเวลา">
+      <button type="button" data-r="63">3 ด.</button><button type="button" data-r="126">6 ด.</button><button type="button" data-r="252" aria-pressed="true">1 ปี</button><button type="button" data-r="504">2 ปี</button><button type="button" data-r="0">ทั้งหมด</button>
+    </div>
+    <div class="chips" id="toggles" role="group" aria-label="เส้นและแผงบนกราฟ">
+      <button type="button" data-k="ema">EMA</button><button type="button" data-k="stop">จุดขาย</button><button type="button" data-k="rsi">RSI</button><button type="button" data-k="macd">MACD</button><button type="button" data-k="obv">วอลุ่มสะสม</button>
+    </div>
+  </div>
+  <div class="status" id="status" role="status"></div>
+</header>
+
+<main class="left" id="left">
+  <section class="quote" aria-live="polite">
+    <div class="q-sym"><b id="qSym">กำลังโหลด</b><span id="qName"></span></div>
+    <div class="q-px"><b id="qPx"></b><span id="qChg"></span></div>
+    <div class="q-ohlc" id="qOhlc"></div>
+  </section>
+
+  <section class="charts">
+    <div class="pane main"><div class="ptitle" id="lgMain"></div><div class="cv" id="cMain"></div></div>
+    <div class="pane sub" id="pRsi"><div class="ptitle">RSI 14 วัน <b id="lgRsi"></b></div><div class="cv" id="cRsi"></div></div>
+    <div class="pane sub" id="pMacd"><div class="ptitle">MACD 12, 26, 9 <b id="lgMacd"></b></div><div class="cv" id="cMacd"></div></div>
+    <div class="pane sub" id="pObv"><div class="ptitle">วอลุ่มสะสม OBV เทียบค่าเฉลี่ย 20 วัน <b id="lgObv"></b></div><div class="cv" id="cObv"></div></div>
+  </section>
+
+  <section class="sigcard" id="sigMobile"></section>
+
+  <nav class="tabs" id="tabs" aria-label="รายละเอียด">
+    <button type="button" data-tab="signal" aria-current="page">ทำไมได้สัญญาณนี้</button>
+    <button type="button" data-tab="test">ผลย้อนหลัง</button>
+    <button type="button" data-tab="cmp">เทียบอินดิเคเตอร์</button>
+    <button type="button" data-tab="trades">รายการซื้อขาย</button>
+    <button type="button" data-tab="how">วิธีคิด</button>
+  </nav>
+
+  <section class="tab" id="tab-signal">
+    <div class="grid2">
+      <div class="box"><h2>เงื่อนไข 5 ข้อ</h2><ul class="rs" id="reasons"></ul></div>
+      <div class="box"><h2>วอลุ่มสะสม</h2><div id="volBox"></div></div>
+      <div class="box"><h2>คะแนนแรงส่ง สูตรของเราเอง</h2><div class="lab-top"><div class="lab-n" id="labN"></div><span class="pill" id="labPill"></span></div><div class="bars" id="labBars"></div><p class="hint">ซื้อเมื่อถึง 70 ขายเมื่อต่ำกว่า 45 หรือราคาหลุดจุดขาย</p></div>
+      <div class="box"><h2>ควรซื้อกี่หุ้น</h2>
+        <label class="fld" for="inCap">เงินทั้งพอร์ต (บาท)<input id="inCap" type="number" inputmode="numeric" min="0" step="1000" value="100000"></label>
+        <label class="fld" for="inRisk">ยอมเสียต่อไม้ (%)<input id="inRisk" type="number" inputmode="decimal" min="0.1" max="10" step="0.1" value="1"></label>
+        <div class="out" id="sizeOut"></div></div>
+    </div>
+  </section>
+
+  <section class="tab" id="tab-test" hidden>
+    <p class="hint" id="accPeriod"></p>
+    <div class="tiles" id="tiles"></div>
+    <p class="verdict" id="accNote"></p>
+    <div class="box"><h2>เงิน 100 บาทโตเป็นเท่าไร</h2><div class="legend"><span><i style="background:var(--accent)"></i>ทำตามสัญญาณ</span><span><i style="background:var(--muted)"></i>ซื้อแล้วถือ</span></div><div class="cv eq" id="cEq"></div></div>
+    <div class="box"><h2>ด่านทดสอบสองครึ่ง</h2><p class="hint">แบ่งช่วงเวลาเป็นสองครึ่ง สูตรที่ใช้ได้จริงควรชนะซื้อแล้วถือทั้งสองครึ่ง</p>
+      <div class="tw"><table><thead><tr><th>ผลตอบแทน</th><th>ครึ่งแรก</th><th>ครึ่งหลัง</th><th>ทั้งช่วง</th></tr></thead><tbody id="halfBody"></tbody></table></div><p class="verdict" id="halfNote"></p></div>
+  </section>
+
+  <section class="tab" id="tab-cmp" hidden>
+    <p class="hint">ทดสอบบนหุ้นตัวเดียวกัน ช่วงเวลาเดียวกัน ซื้อขายที่ราคาเปิดวันถัดจากสัญญาณ หักค่าคอมฯ แล้ว วิธีที่ชนะในอดีตไม่จำเป็นต้องชนะต่อ</p>
+    <div class="tw"><table><thead><tr><th>วิธี</th><th>รอบ</th><th>ชนะ</th><th>ผลตอบแทน</th><th>ขาดทุนสูงสุด</th></tr></thead><tbody id="cmpBody"></tbody></table></div>
+    <label class="fld narrow" for="inCost">ค่าคอมฯ ต่อข้าง (%)<input id="inCost" type="number" inputmode="decimal" min="0" max="2" step="0.01" value="0.17"></label>
+  </section>
+
+  <section class="tab" id="tab-trades" hidden>
+    <div class="tw"><table><thead><tr><th>ซื้อ ถึง ขาย</th><th>ราคาซื้อ</th><th>ราคาขาย</th><th>ผล</th></tr></thead><tbody id="trBody"></tbody></table></div>
+  </section>
+
+  <section class="tab how" id="tab-how" hidden>
+    <h2>5 เงื่อนไข ข้อละ 1 คะแนน</h2>
+    <ol>
+      <li>ราคาปิดอยู่เหนือ EMA200 คือเทรนด์ใหญ่เป็นขาขึ้น</li>
+      <li>EMA50 อยู่เหนือ EMA200 คือเทรนด์กลางหนุนเทรนด์ใหญ่</li>
+      <li>MACD อยู่เหนือเส้นสัญญาณ คือโมเมนตัมเป็นบวก</li>
+      <li>RSI เกิน 50 คือแรงซื้อชนะแรงขาย</li>
+      <li>ADX เกิน 20 และ +DI นำ −DI คือเทรนด์มีแรงจริง</li>
+    </ol>
+    <h2>กติกา</h2>
+    <ul>
+      <li>ซื้อเมื่อได้ 4 คะแนนขึ้นไป และข้อ 1 ต้องผ่าน</li>
+      <li>ขายเมื่อคะแนนเหลือ 2 หรือต่ำกว่า หรือราคาปิดหลุดจุดขาย คือราคาสูงสุดตั้งแต่ซื้อ ลบ 3 เท่าของ ATR 22 วัน เส้นนี้ขยับขึ้นได้อย่างเดียว</li>
+      <li>สัญญาณคิดจากราคาปิด แล้วซื้อขายที่ราคาเปิดวันทำการถัดไป ซื้ออย่างเดียว ไม่ชอร์ต</li>
+      <li>วอลุ่มสะสมดูจาก OBV เทียบค่าเฉลี่ย 20 วัน และ Chaikin Money Flow 20 วัน ใช้ยืนยัน ไม่ได้นับเป็นคะแนน</li>
+    </ul>
+    <h2>ข้อควรรู้ก่อนใช้เงินจริง</h2>
+    <ul>
+      <li>ราคามาจาก Yahoo Finance ช้ากว่าตลาดราว 15 นาที ระหว่างวันแท่งล่าสุดยังไม่ปิด สัญญาณจึงเปลี่ยนได้จนกว่าตลาดปิด</li>
+      <li>ไม่มีอินดิเคเตอร์ตัวไหนแม่นมาก ระบบตามเทรนด์มักชนะไม่ถึงครึ่งของจำนวนรอบ และอยู่ได้เพราะรอบที่ชนะใหญ่กว่ารอบที่แพ้</li>
+      <li>งานวิจัยของวิทยาลัยการจัดการ ม.มหิดล กับดัชนี SET ปี 2000 ถึง 2013 พบว่ากฎเทคนิคัลยังเหลือกำไรหลังหักต้นทุน แต่ไม่ได้ช่วยให้ซื้อถูกขายแพง <a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4583561" target="_blank" rel="noopener">อ่านงานวิจัย</a></li>
+      <li>ผลย้อนหลังไม่รวมเงินปันผลและสภาพคล่อง และไม่รับประกันผลในอนาคต หน้านี้เป็นเครื่องมือช่วยคิด ไม่ใช่คำแนะนำการลงทุน</li>
+    </ul>
+    <p class="hint">กราฟสร้างด้วย <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> Copyright © TradingView, Inc.</p>
+  </section>
+</main>
+
+<aside class="right" id="right">
+  <section class="sigcard" id="sigDesk"></section>
+  <section class="watch">
+    <div class="w-head"><h2>รายการเฝ้าดู</h2><a id="editList" target="_blank" rel="noopener" hidden>แก้รายชื่อ</a></div>
+    <div class="chips" id="filters" role="group" aria-label="กรองตามสัญญาณ"></div>
+    <div class="w-list" id="wList"></div>
+  </section>
+</aside>
+
+</div>
+<script src="vendor/lightweight-charts.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

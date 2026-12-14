@@ -1,0 +1,152 @@
+/* จอเทรดมืด: กราฟเป็นพระเอก สีอำพันเป็นสีแบรนด์ เขียวกับแดงใช้เฉพาะขึ้นลงและคำตัดสิน */
+:root{--bg:#0a0d12;--panel:#11161d;--panel2:#171d27;--line:#212934;--ink:#e2e8ef;--muted:#8792a2;--accent:#f2b63c;--ema2:#5b9bf0;--up:#1fb894;--down:#f0506e;--buy:#12936f;--hold:#1b8496;--sell:#cf3a56;--wait:#4a5565;--f:"IBM Plex Sans Thai","Noto Sans Thai",system-ui,sans-serif;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{height:100%}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 15px/1.55 var(--f);font-variant-numeric:tabular-nums}
+h2{font:600 .95rem/1.35 var(--f);margin:0}
+p{margin:0}
+button,input{font:inherit;color:inherit}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.up{color:var(--up)}.down{color:var(--down)}.muted{color:var(--muted)}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+.app{--state:var(--wait);display:grid;grid-template-columns:minmax(0,1fr);min-height:100%}
+.app[data-state="buy"]{--state:var(--buy)}.app[data-state="hold"]{--state:var(--hold)}.app[data-state="sell"]{--state:var(--sell)}
+
+/* แถบบน */
+.top{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;padding:9px 12px;background:var(--panel);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+.brand{display:flex;align-items:center;gap:8px;font-weight:700;white-space:nowrap}
+.mark{width:14px;height:14px;border-radius:4px;background:var(--accent);box-shadow:6px 6px 0 -2px var(--up)}
+.search{position:relative;flex:1 1 170px;max-width:300px}
+.search input{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:7px 11px;text-transform:uppercase}
+.search input::placeholder{text-transform:none;color:var(--muted)}
+.sug{position:absolute;left:0;right:0;top:calc(100% + 5px);background:var(--panel2);border:1px solid var(--line);border-radius:11px;max-height:320px;overflow-y:auto;z-index:30;box-shadow:0 14px 34px rgba(0,0,0,.55)}
+.sug button,.sug p{display:flex;justify-content:space-between;align-items:center;gap:10px;width:100%;background:none;border:0;padding:8px 12px;text-align:left}
+.sug button{cursor:pointer}
+.sug button:hover,.sug button.on{background:rgba(255,255,255,.06)}
+.sug p{color:var(--muted);font-size:.88rem;display:block}
+.tools{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap}
+.seg{display:flex;background:var(--bg);border:1px solid var(--line);border-radius:9px;padding:2px}
+.seg button{border:0;background:none;border-radius:7px;padding:3px 10px;cursor:pointer;color:var(--muted);font-size:.86rem;white-space:nowrap}
+.seg button[aria-pressed="true"]{background:var(--panel2);color:var(--ink);font-weight:600}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{border:1px solid var(--line);background:none;border-radius:999px;padding:2px 11px;cursor:pointer;color:var(--muted);font-size:.84rem;white-space:nowrap}
+.chips button[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:rgba(242,182,60,.09)}
+.status{margin-left:auto;color:var(--muted);font-size:.82rem;text-align:right;line-height:1.35}
+.status b{color:var(--ink);font-weight:500}
+
+/* ราคา */
+.left{min-width:0}
+.quote{display:flex;align-items:baseline;gap:6px 18px;flex-wrap:wrap;padding:12px 14px 6px}
+.q-sym b{font-size:1.5rem;font-weight:700;letter-spacing:.01em}
+.q-sym span{color:var(--muted);margin-left:9px;font-size:.88rem}
+.q-px b{font-size:1.5rem;font-weight:600}
+.q-px span{margin-left:9px;font-weight:500}
+.q-ohlc{color:var(--muted);font-size:.84rem;display:flex;gap:4px 13px;flex-wrap:wrap}
+.q-ohlc b{color:var(--ink);font-weight:500}
+
+/* กราฟ */
+.charts{border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.pane{position:relative}
+.pane+.pane{border-top:1px solid var(--line)}
+.pane.main .cv{height:min(56vh,520px);min-height:330px}
+.pane.sub .cv{height:112px}
+.ptitle{position:absolute;left:12px;top:6px;z-index:3;font-size:.78rem;color:var(--muted);pointer-events:none;display:flex;gap:4px 12px;flex-wrap:wrap;max-width:calc(100% - 90px)}
+.ptitle b{font-weight:500;color:var(--ink)}
+.ptitle i{font-style:normal}
+
+/* การ์ดคำตัดสิน */
+.sigcard{background:var(--state);color:#fff;padding:14px 16px 15px;display:grid;gap:9px}
+.call{font:700 3.6rem/1.3 var(--f);margin:-.14em 0 -.16em}
+.sub{font-weight:500;line-height:1.45;text-wrap:pretty}
+.meter{display:flex;gap:5px;align-items:center}
+.meter span{flex:1;height:7px;border-radius:99px;background:rgba(255,255,255,.28)}
+.meter span.on{background:#fff}
+.meter b{font-weight:600;padding-left:8px;white-space:nowrap}
+.facts{display:grid;grid-template-columns:repeat(2,1fr);gap:9px 12px;border-top:1px solid rgba(255,255,255,.3);padding-top:10px}
+.facts span{display:block;font-size:.76rem;opacity:.9;line-height:1.3}
+.facts b{font-size:1.08rem;font-weight:600}
+.asof{font-size:.76rem;opacity:.88;line-height:1.4}
+#sigDesk{display:none}
+
+/* แท็บรายละเอียด */
+.tabs{display:flex;gap:2px;overflow-x:auto;padding:0 8px;border-bottom:1px solid var(--line);background:var(--panel);scrollbar-width:none}
+.tabs button{border:0;background:none;padding:11px 11px 9px;cursor:pointer;color:var(--muted);white-space:nowrap;border-bottom:2px solid transparent;font-size:.92rem}
+.tabs button[aria-current="page"]{color:var(--ink);font-weight:600;border-bottom-color:var(--accent)}
+.tab{padding:14px;display:grid;gap:14px;align-content:start}
+.grid2{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 15px;display:grid;gap:11px;align-content:start;min-width:0}
+.hint{color:var(--muted);font-size:.85rem}
+.rs{list-style:none;margin:0;padding:0}
+.rs li{display:grid;grid-template-columns:22px 1fr auto;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.rs li:first-child{border-top:0;padding-top:0}.rs li:last-child{padding-bottom:0}
+.tick{width:21px;height:21px;border-radius:50%;display:grid;place-items:center;font-size:.68rem;font-weight:700;color:#06231b;background:var(--up)}
+.tick.no{background:none;color:var(--down);box-shadow:inset 0 0 0 1.5px var(--down)}
+.rs .v{color:var(--muted);font-size:.82rem;text-align:right}
+.volcall{font-size:1.45rem;font-weight:700;line-height:1.3}
+.kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;font-size:.9rem}
+.kv span:nth-child(odd){color:var(--muted)}
+.lab-top{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.lab-n{font-size:2.3rem;font-weight:700;line-height:1}
+.lab-n small{font-size:.9rem;font-weight:400;color:var(--muted)}
+.pill{display:inline-block;border-radius:7px;padding:1px 10px;color:#fff;font-weight:600;font-size:.88rem}
+.pill.buy{background:var(--buy)}.pill.hold{background:var(--hold)}.pill.sell{background:var(--sell)}.pill.wait{background:var(--wait)}
+.bars{display:grid;gap:8px}
+.bw{display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:.87rem}
+.bw .t{grid-column:1/-1;height:6px;border-radius:99px;background:var(--line);overflow:hidden}
+.bw .t i{display:block;height:100%;border-radius:99px;background:var(--accent)}
+.fld{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:.92rem}
+.fld.narrow{max-width:340px}
+.fld input{width:7.5em;padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--bg);text-align:right}
+.out{background:var(--bg);border-radius:10px;padding:10px 12px;font-size:.93rem}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 14px}
+.tile .k{font-size:.8rem;color:var(--muted)}
+.tile .v{font-size:1.55rem;font-weight:700;line-height:1.3}
+.tile .s{font-size:.8rem;color:var(--muted)}
+.verdict{font-weight:500}
+.cv.eq{height:210px}
+.legend{display:flex;gap:16px;font-size:.82rem;color:var(--muted)}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.tw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:8px 8px;border-top:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;white-space:normal;min-width:7em;padding-left:0}
+thead th{border-top:0;font-weight:500;color:var(--muted);font-size:.8rem}
+tr.me td{font-weight:600}
+tr.me td:first-child{color:var(--accent)}
+tr.bh td{color:var(--muted)}
+.how ol,.how ul{margin:0;padding-left:1.3em;display:grid;gap:6px;max-width:70ch}
+
+/* รายการเฝ้าดู */
+.right{border-top:1px solid var(--line);min-width:0}
+.watch{padding:12px 12px 20px;display:grid;gap:10px}
+.w-head{display:flex;justify-content:space-between;align-items:baseline}
+.w-head a{font-size:.84rem}
+.w-list{display:grid}
+.w-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;background:none;border:0;border-top:1px solid var(--line);padding:8px 6px;cursor:pointer;text-align:left;border-radius:0}
+.w-row:hover{background:rgba(255,255,255,.04)}
+.w-row[aria-pressed="true"]{background:rgba(242,182,60,.1);box-shadow:inset 3px 0 0 var(--accent)}
+.w-row .nm b{display:block;font-weight:600}
+.w-row .nm small{display:block;color:var(--muted);font-size:.76rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.w-row .pr{text-align:right;line-height:1.3}
+.w-row .pr b{display:block;font-weight:500}
+.w-row .pr small{font-size:.8rem}
+.badge{min-width:3em;text-align:center;border-radius:7px;padding:2px 8px;color:#fff;font-weight:600;font-size:.84rem}
+.badge.buy{background:var(--buy)}.badge.hold{background:var(--hold)}.badge.sell{background:var(--sell)}.badge.wait{background:var(--wait)}.badge.na{background:none;color:var(--muted);box-shadow:inset 0 0 0 1px var(--line)}
+.empty{padding:26px 16px;color:var(--muted)}
+
+/* จอกว้าง: กราฟซ้าย รายการขวา */
+@media (min-width:1000px){
+  .app{height:100%;grid-template-columns:minmax(0,1fr) 330px;grid-template-rows:auto minmax(0,1fr)}
+  .top{grid-column:1/-1;position:static}
+  .left{overflow-y:auto}
+  .right{border-top:0;border-left:1px solid var(--line);display:flex;flex-direction:column;min-height:0;background:var(--panel)}
+  .watch{flex:1;min-height:0;grid-template-rows:auto auto minmax(0,1fr);padding-bottom:0}
+  .w-list{overflow-y:auto;align-content:start}
+  #sigDesk{display:grid}
+  #sigMobile{display:none}
+}

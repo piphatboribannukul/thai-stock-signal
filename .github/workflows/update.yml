@@ -1,0 +1,45 @@
+name: อัปเดตราคาและขึ้นเว็บ
+
+on:
+  schedule:
+    # ทุก 15 นาที ช่วงตลาดเปิด 10:07-16:52 น. เวลาไทย วันจันทร์ถึงศุกร์
+    - cron: "7,22,37,52 3-9 * * 1-5"
+    # หลังตลาดปิด 17:20 และ 18:20 น. เวลาไทย
+    - cron: "20 10,11 * * 1-5"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["web/**", "scripts/**", "watchlist.txt", ".github/workflows/**"]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: ดึงราคาและคำนวณสัญญาณ
+        run: node scripts/fetch.mjs
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
