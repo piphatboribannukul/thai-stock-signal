@@ -9,10 +9,10 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["web/**", "scripts/**", "watchlist.txt", ".github/workflows/**"]
+    paths: ["web/**", "scripts/**", "watchlist.txt", "holdings.txt", ".github/workflows/**"]
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -30,6 +30,12 @@ jobs:
           node-version: 20
       - name: ดึงราคาและคำนวณสัญญาณ
         run: node scripts/fetch.mjs
+      - name: เก็บสรุปสัญญาณไว้ที่ branch data
+        run: |
+          mkdir _data && cp site/data/alerts.json _data/ && cd _data
+          git init -q -b data && git add alerts.json
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -q -m "สรุปสัญญาณ $(date -u +%FT%TZ)"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" data
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

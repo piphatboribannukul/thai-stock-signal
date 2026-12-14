@@ -198,9 +198,9 @@ function renderTest() {
 
 /* ---------- รายการเฝ้าดู ---------- */
 function renderWatch() {
-  var all = st.idx.stocks, cnt = { all: all.length, buy: 0, hold: 0, sell: 0, wait: 0 }; all.forEach(function (s) { if (cnt[s.state] != null) cnt[s.state]++; });
-  $("filters").innerHTML = [["all", "ทั้งหมด"], ["buy", "ซื้อ"], ["hold", "ถือ"], ["sell", "ขาย"], ["wait", "รอ"]].map(function (f) { return '<button type="button" data-f="' + f[0] + '" aria-pressed="' + (st.filter === f[0]) + '">' + f[1] + " " + cnt[f[0]] + "</button>"; }).join("");
-  var list = all.filter(function (s) { return st.filter === "all" || s.state === st.filter; });
+  var all = st.idx.stocks, cnt = { all: all.length, pick: 0, buy: 0, hold: 0, sell: 0, wait: 0 }; all.forEach(function (s) { if (cnt[s.state] != null) cnt[s.state]++; if (s.pick) cnt.pick++; });
+  $("filters").innerHTML = [["all", "ทั้งหมด"], ["pick", "ซื้อแรง"], ["buy", "ซื้อ"], ["hold", "ถือ"], ["sell", "ขาย"], ["wait", "รอ"]].map(function (f) { return '<button type="button" data-f="' + f[0] + '" aria-pressed="' + (st.filter === f[0]) + '">' + f[1] + " " + cnt[f[0]] + "</button>"; }).join("");
+  var list = all.filter(function (s) { return st.filter === "all" || (st.filter === "pick" ? !!s.pick : s.state === st.filter); });
   $("wList").innerHTML = list.length ? list.map(rowHtml).join("") : '<p class="empty">ไม่มีหุ้นในกลุ่มนี้ตอนนี้</p>';
 }
 function rowHtml(s) { var c = s.prev ? s.last / s.prev - 1 : 0, g = s.state || "na"; return '<button type="button" class="w-row" data-s="' + esc(s.s) + '" aria-pressed="' + (s.s === st.sym) + '"><span class="nm"><b>' + esc(s.s) + "</b><small>" + esc(s.name || "") + '</small></span><span class="pr"><b>' + px(s.last) + '</b><small class="' + cls(c) + '">' + pct(c, true) + '</small></span><span class="badge ' + g + '">' + (CALL[g] || "–") + "</span></button>"; }
@@ -246,7 +246,7 @@ function renderStatus() {
 }
 function loadIndex(first) {
   return fetch("data/index.json?t=" + Date.now()).then(function (r) { if (!r.ok) throw new Error("no index"); return r.json(); }).then(function (j) {
-    var changed = !st.idx || st.idx.built !== j.built; st.idx = j; renderStatus();
+    var changed = !st.idx || st.idx.built !== j.built; st.idx = j; renderStatus(); window.ThaiSignalIndex = j; if (window.ThaiSignalPages) window.ThaiSignalPages.render(j);
     if (first) { var h = decodeURIComponent(location.hash.slice(1)).toUpperCase(), has = function (s) { return s && j.stocks.some(function (x) { return x.s === s; }); }; return select(has(h) ? h : has(st._sym) ? st._sym : j.stocks[0].s); }
     if (changed) return select(st.sym);
   });
@@ -257,4 +257,70 @@ loadPrefs(); buildCharts(); applyPanes(); markRange();
 bind("inCost", "cost", 0, 2); bind("inCap", "cap", 1, 1e12); bind("inRisk", "risk", 0.1, 10);
 loadIndex(true).catch(function () { $("qSym").textContent = "ยังไม่มีข้อมูลราคา"; $("qName").textContent = "รอบดึงราคาครั้งแรกยังไม่เสร็จ ลองโหลดหน้านี้ใหม่ในอีกสักครู่"; });
 setInterval(function () { if (!document.hidden) loadIndex(false).catch(function () {}); }, 5 * 60 * 1000);
+})();
+
+/* ---------- หน้าคัดหุ้นซื้อ และหน้าหุ้นที่ถือ ---------- */
+(function () {
+"use strict";
+var $ = function (id) { return document.getElementById(id); };
+var TM = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+var NAME = { thr80: "คะแนนแรงส่งถึง 80", hi52v: "ทำจุดสูงสุด 1 ปี พร้อมวอลุ่ม 1.5 เท่า", hi52: "ทำจุดสูงสุด 1 ปี", hi52v25: "จุดสูงสุด 1 ปี วอลุ่ม 2.5 เท่า", hi120v: "จุดสูงสุด 6 เดือน พร้อมวอลุ่ม", thr: "คะแนนแรงส่งถึง 70", comp: "ระบบ 5 เงื่อนไข", don55: "ทะลุสูงสุด 55 วัน", golden: "EMA50 ตัดขึ้น EMA200", macdup: "MACD ตัดขึ้นในขาขึ้น", rsi2: "RSI 2 วันต่ำกว่า 10 ในขาขึ้น", obvhi: "OBV ทำจุดสูงสุด 60 วัน", squeeze: "บีบตัวแล้วทะลุกรอบบน", pull: "ย่อแล้วกลับตัวในขาขึ้น", gapvol: "วันพุ่งแรง วอลุ่ม 3 เท่า", rsi14os: "RSI ต่ำกว่า 30", bblow: "หลุดกรอบล่าง Bollinger ในขาขึ้น", dd3: "ลง 3 วันติดในขาขึ้น", vcp: "ผันผวนหดแล้วทะลุพร้อมวอลุ่ม", mom: "โมเมนตัมติด 20% บนของกลุ่ม",
+  x_stop: "ปิดหลุดจุดขาย 3 ATR", x_score: "คะแนนเหลือ 2 จาก 5", x_ema50: "ปิดหลุด EMA50", x_macd: "MACD ตัดลง", x_don20: "หลุดต่ำสุด 20 วัน", x_rsi70: "RSI หลุด 70", x_lo52: "ทำจุดต่ำสุด 1 ปี", x_ema200: "ปิดหลุด EMA200", x_death: "EMA50 ตัดลง EMA200", x_dump: "วันร่วงแรง วอลุ่ม 3 เท่า", x_thr45: "คะแนนแรงส่งต่ำกว่า 45", x_adx: "−DI นำ และ ADX เกิน 25" };
+var SHORT = { thr80: "แรงส่ง 80", hi52v: "สูงสุด 1 ปี + วอลุ่ม" };
+function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
+function thDate(d) { var y = Math.floor(d / 10000), m = Math.floor(d / 100) % 100; return (d % 100) + " " + TM[m - 1] + " " + String((y + 543) % 100).padStart(2, "0"); }
+function px(x) { return x == null || !isFinite(x) ? "–" : x.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+function pp(x, s) { return x == null || !isFinite(x) ? "–" : (s && x > 0 ? "+" : "") + (x * 100).toFixed(1) + "%"; }
+function pt(x) { return (x > 0 ? "+" : "") + (x * 100).toFixed(1); }
+function cls(x) { return x > 0.0005 ? "up" : x < -0.0005 ? "down" : ""; }
+var idx = null;
+
+function render(i) {
+  idx = i; var S = i.study, stocks = i.stocks || [];
+  var picks = stocks.filter(function (s) { return s.pick; }).sort(function (a, b) { return (b.thrust || 0) - (a.thrust || 0); });
+  var hold = i.holdings || [], nSell = hold.filter(function (h) { return h.action === "sell"; }).length;
+  var vb = $("views").children; vb[1].innerHTML = "คัดหุ้นซื้อ<i>" + picks.length + "</i>"; vb[2].innerHTML = "หุ้นที่ถือ" + (hold.length ? "<i>" + (nSell ? "ขาย " + nSell : hold.length) + "</i>" : "");
+  // สภาพตลาด
+  var m = i.market, T = S && S.trades, up = T && T["strong_up|t20_ema50"], dn = T && T["strong_dn|t20_ema50"];
+  function line(lbl, r) { if (!r) return ""; var n = (r.is.n || 0) + (r.oos.n || 0); if (!n) return ""; var w = ((r.is.win || 0) * (r.is.n || 0) + (r.oos.win || 0) * (r.oos.n || 0)) / n, mu = ((r.is.mean || 0) * (r.is.n || 0) + (r.oos.mean || 0) * (r.oos.n || 0)) / n; return "<li>" + lbl + ": " + n + " ไม้ ชนะ " + (w * 100).toFixed(0) + '% เฉลี่ย <b class="' + cls(mu) + '">' + pp(mu, true) + "</b> ต่อไม้</li>"; }
+  $("pkMarket").innerHTML = m ? "<h2>สภาพตลาดวันนี้</h2><div class=\"mkt\"><div class=\"big\">" + (m.breadth * 100).toFixed(0) + "%</div><div>ของหุ้นในรายการอยู่เหนือ EMA200<br><span class=\"muted\">" + m.above + " จาก " + m.total + " ตัว ณ " + thDate(m.date) + "</span></div><div class=\"bar\" role=\"img\" aria-label=\"" + (m.breadth * 100).toFixed(0) + " เปอร์เซ็นต์\"><i style=\"width:" + (m.breadth * 100).toFixed(0) + "%\"></i></div></div>" +
+    "<p class=\"verdict\">" + (m.breadth >= 0.5 ? "หุ้นส่วนใหญ่เป็นขาขึ้น" : "หุ้นส่วนใหญ่ยังเป็นขาลง") + "</p><ul class=\"plain hint\">" + line("สัญญาณซื้อแรงที่เกิดตอนหุ้นเกินครึ่งอยู่เหนือ EMA200", up) + line("ที่เกิดตอนหุ้นไม่ถึงครึ่งอยู่เหนือ EMA200", dn) + "</ul>" : "<h2>สภาพตลาดวันนี้</h2><p class=\"hint\">ยังไม่มีข้อมูล</p>";
+  // รายการซื้อแรง
+  function sym(s) { return '<button type="button" class="lnk" data-s="' + esc(s.s) + '">' + esc(s.s) + "</button><small>" + esc(s.name || "") + "</small>"; }
+  $("pkBody").innerHTML = picks.length ? picks.map(function (s) { var c = s.prev ? s.last / s.prev - 1 : 0; return "<tr><td>" + sym(s) + "</td><td>" + px(s.last) + '<small class="' + cls(c) + '">' + pp(c, true) + "</small></td><td>" + s.pick.map(function (p) { return '<span class="sigchip">' + SHORT[p.k] + " " + thDate(p.date) + "</span>"; }).join("") + "</td><td>" + (s.thrust != null ? s.thrust : "–") + "</td><td>" + px(s.ema50) + "<small>ต่ำกว่าราคา " + pp(1 - s.ema50 / s.last) + "</small></td></tr>"; }).join("") : '<tr><td colspan="5" class="muted">วันนี้ไม่มีหุ้นเข้าเกณฑ์ สัญญาณแบบนี้เกิดไม่บ่อย การไม่มีสัญญาณก็เป็นข้อมูล</td></tr>';
+  var near = stocks.filter(function (s) { return !s.pick && s.thrust != null && s.thrust >= 70 && s.thrust < 80; }).sort(function (a, b) { return b.thrust - a.thrust; }).slice(0, 12);
+  $("nearBody").innerHTML = near.length ? near.map(function (s) { return "<tr><td>" + sym(s) + "</td><td>" + px(s.last) + "</td><td>" + s.thrust + "</td><td>" + (s.hi52 != null ? pp(1 - s.hi52) : "–") + "</td></tr>"; }).join("") : '<tr><td colspan="4" class="muted">ไม่มี</td></tr>';
+  // สถิติย้อนหลังของชุดสัญญาณ
+  var R = T && T["strong|t20_ema50"];
+  if (R && S) {
+    $("pkHint").textContent = "รวมทุกหุ้นในรายการ ซื้อราคาเปิดวันถัดจากสัญญาณ ขายเมื่อปิดหลุด EMA50 หรือครบ 20 วันทำการ หักค่าคอมฯ ไปกลับ 0.34% ถือทีละไม้ต่อหุ้น";
+    var row = function (lbl, r) { return r && r.n ? "<tr><td>" + lbl + "</td><td>" + r.n + "</td><td>" + (r.win * 100).toFixed(0) + '%</td><td class="' + cls(r.mean) + '">' + pp(r.mean, true) + '</td><td class="up">' + pp(r.aw, true) + '</td><td class="down">' + pp(r.al) + "</td></tr>" : ""; };
+    $("pkStat").innerHTML = row("ก่อน " + thDate(S.split), R.is) + row("ตั้งแต่ " + thDate(S.split), R.oos);
+    var h20 = S.hz.indexOf(20), b = S.sig.base;
+    $("pkNote").textContent = "วันทั่วไปในช่วงแรกให้ผลเฉลี่ย " + pp(b.is[h20].mean, true) + " ใน 20 วัน และช่วงหลัง " + pp(b.oos[h20].mean, true) + " สัญญาณช่วยให้ดีกว่าวันทั่วไป แต่ช่วงที่ตลาดลง ไม้เฉลี่ยก็ยังขาดทุนได้";
+    var keysB = Object.keys(S.sig).filter(function (k) { return k !== "base" && k.indexOf("x_") !== 0; }), keysS = Object.keys(S.sig).filter(function (k) { return k.indexOf("x_") === 0; });
+    var edge = function (k) { var v = S.sig[k]; return { k: k, a: v.is[h20].n ? v.is[h20].mean - b.is[h20].mean : null, o: v.oos[h20].n ? v.oos[h20].mean - b.oos[h20].mean : null, w: v.oos[h20].win, n: (v.is[h20].n || 0) + (v.oos[h20].n || 0) }; };
+    var eb = keysB.map(edge).sort(function (x, y) { return Math.min(y.a, y.o) - Math.min(x.a, x.o); });
+    $("resBuy").innerHTML = eb.map(function (e) { var pass = e.a > 0.01 && e.o > 0.01; return '<tr class="' + (pass ? "pass" : "") + '"><td>' + (NAME[e.k] || e.k) + (pass ? "<small>ดีกว่าวันทั่วไปเกิน 1 จุดทั้งสองช่วง</small>" : "") + '</td><td class="' + cls(e.a) + '">' + pt(e.a) + '</td><td class="' + cls(e.o) + '">' + pt(e.o) + "</td><td>" + (e.w != null ? (e.w * 100).toFixed(0) + "%" : "–") + "</td><td>" + e.n + "</td></tr>"; }).join("");
+    var es = keysS.map(edge).sort(function (x, y) { return Math.max(x.a, x.o) - Math.max(y.a, y.o); });
+    $("resSell").innerHTML = es.map(function (e) { return "<tr><td>" + (NAME[e.k] || e.k) + '</td><td class="' + cls(e.a) + '">' + pt(e.a) + '</td><td class="' + cls(e.o) + '">' + pt(e.o) + "</td><td>" + e.n + "</td></tr>"; }).join("");
+    var good = es.filter(function (e) { return e.a < -0.005 && e.o < -0.005; });
+    $("sellNote").textContent = good.length ? "ที่ราคาลงต่อมากกว่าวันทั่วไปเกินครึ่งจุดทั้งสองช่วงมีแค่: " + good.map(function (e) { return NAME[e.k]; }).join(", ") : "ไม่มีสัญญาณขายตัวไหนที่ราคาลงต่อมากกว่าวันทั่วไปอย่างชัดเจนทั้งสองช่วง สัญญาณขายจึงทำหน้าที่จำกัดความเสียหายและบังคับวินัย ไม่ได้ทำนายว่าราคาจะลงต่อ";
+  }
+  // หุ้นที่ถือ
+  var ACT = { sell: "ขาย", hold: "ถือต่อ", watch: "เฝ้าดู" };
+  $("hdBody").innerHTML = hold.length ? hold.map(function (h) { if (h.error) return "<tr><td>" + esc(h.s) + '</td><td colspan="6" class="muted">' + esc(h.error) + "</td></tr>"; return '<tr><td><button type="button" class="lnk" data-s="' + esc(h.s) + '">' + esc(h.s) + "</button>" + (h.date ? "<small>ซื้อ " + thDate(h.date) + "</small>" : "") + "</td><td>" + px(h.buy) + "</td><td>" + px(h.last) + '</td><td class="' + cls(h.pl) + '">' + pp(h.pl, true) + "</td><td>" + (h.days != null ? h.days + " วันทำการ" : "–") + "</td><td>" + px(h.ema50) + '<small>ราคาอยู่' + (h.gap >= 0 ? "เหนือ " : "ต่ำกว่า ") + pp(Math.abs(h.gap)) + '</small></td><td><span class="act is-' + h.action + '">' + ACT[h.action] + "</span>" + (h.reasons.length ? "<small>" + h.reasons.map(esc).join(" และ ") + "</small>" : "") + "</td></tr>"; }).join("") : '<tr><td colspan="7" class="muted">ยังไม่ได้ใส่หุ้นที่ถือ</td></tr>';
+  $("hdHint").innerHTML = "เพิ่มหรือลบหุ้นที่ถือได้โดยบอก Claude ว่าซื้อตัวไหน ราคาเท่าไร วันไหน" + (i.repo ? ' หรือแก้ไฟล์ <a href="https://github.com/' + esc(i.repo) + '/edit/main/holdings.txt" target="_blank" rel="noopener">holdings.txt</a> เอง' : "") + " ระบบคิดจากราคาปิดล่าสุดของแต่ละวัน";
+}
+function show(v) {
+  ["chart", "picks", "hold"].forEach(function (k) { $("v-" + k).hidden = k !== v; });
+  [].forEach.call($("views").children, function (b) { b.setAttribute("aria-pressed", b.dataset.v === v); });
+  $("chartTools").hidden = v !== "chart"; $("left").scrollTop = 0; if (window.innerWidth < 1000) window.scrollTo({ top: 0 });
+  if (v === "chart") window.dispatchEvent(new Event("resize"));
+}
+$("views").addEventListener("click", function (e) { var b = e.target.closest("button"); if (b) show(b.dataset.v); });
+document.addEventListener("click", function (e) { var b = e.target.closest(".lnk"); if (!b) return; show("chart"); location.hash = "#" + b.dataset.s; });
+document.addEventListener("click", function (e) { if (e.target.closest(".w-row") || e.target.closest(".sug button")) show("chart"); });
+window.ThaiSignalPages = { render: render };
+if (window.ThaiSignalIndex) render(window.ThaiSignalIndex);
 })();

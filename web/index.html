@@ -20,7 +20,10 @@
     <input id="q" type="search" placeholder="พิมพ์ชื่อหุ้น เช่น PTT" autocomplete="off" spellcheck="false" aria-label="ค้นหาหุ้น" aria-controls="sug">
     <div class="sug" id="sug" role="listbox" hidden></div>
   </div>
-  <div class="tools">
+  <nav class="views" id="views" aria-label="หน้า">
+    <button type="button" data-v="chart" aria-pressed="true">กราฟ</button><button type="button" data-v="picks">คัดหุ้นซื้อ</button><button type="button" data-v="hold">หุ้นที่ถือ</button>
+  </nav>
+  <div class="tools" id="chartTools">
     <div class="seg" id="rangeSeg" role="group" aria-label="ช่วงเวลา">
       <button type="button" data-r="63">3 ด.</button><button type="button" data-r="126">6 ด.</button><button type="button" data-r="252" aria-pressed="true">1 ปี</button><button type="button" data-r="504">2 ปี</button><button type="button" data-r="0">ทั้งหมด</button>
     </div>
@@ -32,6 +35,24 @@
 </header>
 
 <main class="left" id="left">
+ <div id="v-picks" class="page" hidden>
+  <section class="box" id="pkMarket"></section>
+  <section class="box"><h2>สัญญาณซื้อแรงใน 3 วันทำการล่าสุด</h2><p class="hint">เข้าเกณฑ์อย่างน้อยหนึ่งข้อ: คะแนนแรงส่งถึง 80 หรือทำจุดสูงสุด 1 ปีพร้อมวอลุ่มเกิน 1.5 เท่าของค่าเฉลี่ย กติกาออกที่ทดสอบไว้คือขายเมื่อราคาปิดหลุด EMA50 หรือถือครบ 20 วันทำการ</p><div class="tw"><table><thead><tr><th>หุ้น</th><th>ล่าสุด</th><th>สัญญาณ</th><th>แรงส่ง</th><th>เส้นออก EMA50</th></tr></thead><tbody id="pkBody"></tbody></table></div></section>
+  <section class="box"><h2>ใกล้เข้าเกณฑ์</h2><p class="hint">คะแนนแรงส่ง 70 ถึง 79 ยังไม่ถือเป็นสัญญาณ ไว้เฝ้าดู</p><div class="tw"><table><thead><tr><th>หุ้น</th><th>ล่าสุด</th><th>แรงส่ง</th><th>ห่างจุดสูงสุด 1 ปี</th></tr></thead><tbody id="nearBody"></tbody></table></div></section>
+  <section class="box"><h2>ถ้าซื้อตามสัญญาณชุดนี้ในอดีต</h2><p class="hint" id="pkHint"></p><div class="tw"><table><thead><tr><th>ช่วงเวลา</th><th>จำนวนไม้</th><th>ชนะ</th><th>เฉลี่ยต่อไม้</th><th>กำไรเฉลี่ย</th><th>ขาดทุนเฉลี่ย</th></tr></thead><tbody id="pkStat"></tbody></table></div><p class="verdict" id="pkNote"></p></section>
+  <section class="box"><h2>สัญญาณซื้อที่ทดสอบแล้วทั้งหมด</h2><p class="hint">ผลตอบแทนเฉลี่ย 20 วันทำการหลังสัญญาณ เทียบกับวันทั่วไปของหุ้นกลุ่มเดียวกัน หักต้นทุนซื้อขายแล้ว ตัวเลขบวกคือดีกว่าวันทั่วไป</p><div class="tw"><table><thead><tr><th>สัญญาณ</th><th>ช่วงแรก</th><th>ช่วงหลัง</th><th>ชนะ ช่วงหลัง</th><th>จำนวนครั้ง</th></tr></thead><tbody id="resBuy"></tbody></table></div></section>
+  <section class="box how"><h2>อ่านผลนี้อย่างไร</h2><ul>
+    <li>ไม่มีสัญญาณไหนชนะเกือบทุกครั้ง ตัวที่ดีที่สุดชนะราวครึ่งหนึ่งถึงหกในสิบ และขึ้นกับสภาพตลาดมาก</li>
+    <li>รายชื่อหุ้นที่ทดสอบคือหุ้นที่ยังอยู่ในตลาดวันนี้ ไม่รวมตัวที่ถูกถอดออกไปแล้ว ผลจึงดูดีเกินจริงระดับหนึ่ง</li>
+    <li>ทดสอบสัญญาณหลายแบบแล้วเลือกตัวที่ดี บางตัวอาจดีเพราะบังเอิญ จึงใช้เฉพาะตัวที่ดีกว่าวันทั่วไปทั้งสองช่วงเวลา</li>
+    <li>ข้อมูลย้อนหลังมีราว 5 ปี ยังไม่ผ่านวิกฤตใหญ่ หน้านี้เป็นเครื่องมือช่วยคิด ไม่ใช่คำแนะนำการลงทุน</li></ul></section>
+ </div>
+ <div id="v-hold" class="page" hidden>
+  <section class="box"><h2>หุ้นที่ถืออยู่</h2><div class="tw"><table><thead><tr><th>หุ้น</th><th>ราคาซื้อ</th><th>ล่าสุด</th><th>กำไร ขาดทุน</th><th>ถือมา</th><th>EMA50</th><th>ระบบบอก</th></tr></thead><tbody id="hdBody"></tbody></table></div><p class="hint" id="hdHint"></p></section>
+  <section class="box"><h2>กติกาขายที่ใช้</h2><ul class="plain"><li>ขายเมื่อราคาปิดต่ำกว่า EMA50</li><li>หรือเมื่อถือครบ 20 วันทำการ ซึ่งเป็นระยะที่สัญญาณซื้อถูกทดสอบไว้</li><li>ขึ้น "เฝ้าดู" เมื่อราคาอยู่เหนือ EMA50 ไม่ถึง 2%</li></ul></section>
+  <section class="box"><h2>สัญญาณขายแม่นแค่ไหน</h2><p class="hint">ผลตอบแทนเฉลี่ย 20 วันทำการหลังสัญญาณขาย เทียบกับวันทั่วไป ตัวเลขติดลบคือราคาลงต่อจริง สัญญาณขายที่ดีควรติดลบทั้งสองช่วง</p><div class="tw"><table><thead><tr><th>สัญญาณขาย</th><th>ช่วงแรก</th><th>ช่วงหลัง</th><th>จำนวนครั้ง</th></tr></thead><tbody id="resSell"></tbody></table></div><p class="verdict" id="sellNote"></p></section>
+ </div>
+ <div id="v-chart">
   <section class="quote" aria-live="polite">
     <div class="q-sym"><b id="qSym">กำลังโหลด</b><span id="qName"></span></div>
     <div class="q-px"><b id="qPx"></b><span id="qChg"></span></div>
@@ -111,6 +132,7 @@
     </ul>
     <p class="hint">กราฟสร้างด้วย <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView Lightweight Charts™</a> Copyright © TradingView, Inc.</p>
   </section>
+ </div>
 </main>
 
 <aside class="right" id="right">
