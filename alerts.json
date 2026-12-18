@@ -1,0 +1,19 @@
+{
+ "built": "2026-12-18T16:23:23.341Z",
+ "asOf": "2026-12-18T09:38:20.000Z",
+ "barDate": 20261218,
+ "market": {
+  "date": 20261218,
+  "breadth": 0.495,
+  "above": 55,
+  "total": 111
+ },
+ "holdings": [],
+ "picks": [],
+ "counts": {
+  "wait": 69,
+  "hold": 26,
+  "sell": 12,
+  "buy": 4
+ }
+}
