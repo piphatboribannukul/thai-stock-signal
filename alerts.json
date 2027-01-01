@@ -1,0 +1,44 @@
+{
+ "built": "2027-01-01T18:20:40.263Z",
+ "asOf": "2026-12-30T09:39:22.000Z",
+ "barDate": 20261230,
+ "market": {
+  "date": 20261230,
+  "breadth": 0.545,
+  "above": 60,
+  "total": 110
+ },
+ "holdings": [],
+ "picks": [
+  {
+   "s": "BJC",
+   "last": 21.65,
+   "ema50": 20.36,
+   "thrust": 77,
+   "signals": [
+    {
+     "k": "thr80",
+     "date": 20261229
+    }
+   ]
+  },
+  {
+   "s": "CBG",
+   "last": 67.75,
+   "ema50": 59.9,
+   "thrust": 85,
+   "signals": [
+    {
+     "k": "thr80",
+     "date": 20261229
+    }
+   ]
+  }
+ ],
+ "counts": {
+  "wait": 66,
+  "hold": 33,
+  "sell": 3,
+  "buy": 9
+ }
+}
